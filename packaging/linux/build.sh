@@ -38,6 +38,11 @@ ldd "$lib/thelooper-gui" > "$tmp/links"
 if grep -F 'not found' "$tmp/links"; then exit 1; fi
 while read -r soname path; do
     install -m644 "$path" "$lib/libs/$soname"
+    # Preserve the notices for the display libraries bundled by the Ubuntu builder.
+    if command -v dpkg-query >/dev/null; then
+        package=$(dpkg-query -S "$(realpath "$path")" | cut -d: -f1)
+        install -Dm644 "/usr/share/doc/$package/copyright" "$APPDIR/usr/share/doc/$package/copyright"
+    fi
 done < <(awk '/lib(xcb|xkbcommon|Xau|Xdmcp|bsd|md)/ && $2=="=>" {print $1,$3}' "$tmp/links")
 image=$out/TheLooper-$VERSION-x86_64.AppImage
 cp "${APPIMAGE_RUNTIME:?Set APPIMAGE_RUNTIME to the checked type 2 runtime}" "$image"

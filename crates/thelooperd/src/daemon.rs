@@ -93,13 +93,30 @@ pub struct DaemonConfig {
     pub production: bool,
 }
 
+fn tor_account(etc: &std::path::Path) -> &'static str {
+    if etc.join("fedora-release").is_file() {
+        "toranon"
+    } else if etc.join("debian_version").is_file() {
+        "debian-tor"
+    } else {
+        thelooper_proto::TOR_USER
+    }
+}
+
+#[test]
+fn distro_accounts_match_the_installed_tor_package() {
+    let etc = tempfile::tempdir().unwrap();
+    assert_eq!(tor_account(etc.path()), "tor");
+    std::fs::write(etc.path().join("fedora-release"), "Fedora Linux 45").unwrap();
+    assert_eq!(tor_account(etc.path()), "toranon");
+    std::fs::remove_file(etc.path().join("fedora-release")).unwrap();
+    std::fs::write(etc.path().join("debian_version"), "13").unwrap();
+    assert_eq!(tor_account(etc.path()), "debian-tor");
+}
+
 impl DaemonConfig {
     pub fn production() -> Result<Self, String> {
-        let name = if std::path::Path::new("/etc/debian_version").is_file() {
-            "debian-tor"
-        } else {
-            thelooper_proto::TOR_USER
-        };
+        let name = tor_account(std::path::Path::new("/etc"));
         let tor_user = crate::tor::resolve_user(name).map_err(|e| e.to_string())?;
         if tor_user.uid == 0 {
             return Err("Tor requires an unprivileged system account".into());

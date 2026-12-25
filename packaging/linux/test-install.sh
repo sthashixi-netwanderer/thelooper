@@ -11,6 +11,7 @@ if command -v apt-get >/dev/null; then
     apt-get install -y --no-install-recommends ./*.deb
     remove=(apt-get remove -y thelooper)
 elif command -v dnf >/dev/null; then
+    owner=toranon
     dnf install -y ./*.rpm
     remove=(rpm -e thelooper)
 else
@@ -32,6 +33,12 @@ for name in pkexec tor curl systemctl nft conntrack; do command -v "$name"; done
 test -s /usr/share/tor/geoip
 test -s /usr/share/tor/geoip6
 test "$(id -u "$owner")" -gt 0
+for name in pkexec tor curl systemctl; do test -x "/usr/bin/$name"; done
+# Resolve the actual production account and bind a private control socket.
+# --exit-after-start returns before the service can modify any network state.
+socket=$(mktemp -d)/ctl.sock
+/usr/lib/thelooper/thelooperd run --owner-uid 1000 --socket "$socket" --exit-after-start
+test ! -e "$socket"
 test ! -e /etc/systemd/system/thelooperd.service
 "${remove[@]}"
 test ! -e /usr/lib/thelooper/thelooperd
