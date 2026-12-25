@@ -1,14 +1,25 @@
 # TheLooper
 
+[![Linux packages](https://github.com/sthashixi-netwanderer/thelooper/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/sthashixi-netwanderer/thelooper/actions/workflows/linux.yml)
+[![Windows and macOS installers](https://github.com/sthashixi-netwanderer/thelooper/actions/workflows/standalone.yml/badge.svg?branch=main)](https://github.com/sthashixi-netwanderer/thelooper/actions/workflows/standalone.yml)
+
 TheLooper is a desktop controller for system-wide Tor routing. It runs as a regular user and delegates networking to a local service. The service starts at boot with routing **off** unless you enable automatic connection.
 
-| Platform | Installation | Status |
-| --- | --- | --- |
-| CachyOS / Arch Linux | Desktop bundle and first-launch authorization | Tested on Linux; uses system packages |
-| Windows 11 x64 | Self-contained `.exe` installer | Experimental; native validation pending |
-| macOS 14+ | Self-contained `.pkg` for Apple silicon or Intel | Experimental; native validation pending |
+## Download a test build
 
-**Release status:** Windows and Mac packages are unsigned test builds when built. No signed installer is published here. Native installation, routing, leak tests and removal are required before relying on either port for privacy. See [native build and test instructions](packaging/native/README.md).
+Sign in to GitHub, open [Linux packages](https://github.com/sthashixi-netwanderer/thelooper/actions/workflows/linux.yml) or [Windows and macOS installers](https://github.com/sthashixi-netwanderer/thelooper/actions/workflows/standalone.yml), and select a successful **main** run. Download the matching ZIP under **Artifacts** and extract it. Each ZIP includes `SHA256SUMS` for the files inside. Artifacts expire according to GitHub's retention policy.
+
+| Platform | Package | Artifact |
+| --- | --- | --- |
+| Linux x86-64, glibc 2.39+ | `.AppImage` | `TheLooper-linux-x86_64-unsigned` |
+| Debian 13 / Ubuntu 24.04 x86-64 | `.deb` | Same Linux ZIP |
+| Fedora x86-64 | `.rpm` | Same Linux ZIP |
+| Arch Linux / CachyOS x86-64 | `.pkg.tar.zst` | Same Linux ZIP |
+| Windows 11 x64 | Self-contained `.exe` | `TheLooper-windows-x86_64-unsigned` |
+| macOS 14+ Apple silicon | Self-contained `.pkg` | `TheLooper-macos-aarch64-unsigned` |
+| macOS 14+ Intel | Self-contained `.pkg` | `TheLooper-macos-x86_64-unsigned` |
+
+**These are unsigned test builds.** A checksum helps detect corruption. It does not authenticate a publisher. The workflows test the code and packaging; full desktop installation, live routing, DNS leak checks and recovery still need testing on each target OS. Read the [Windows and Mac test matrix](packaging/native/README.md) before relying on these builds for privacy.
 
 ### Windows and Mac
 
@@ -18,7 +29,11 @@ On Windows, remove TheLooper through **Settings → Apps → Installed apps**. O
 
 ### Linux
 
-Open **TheLooper** from the desktop menu. On the first launch, approve the system prompt for `thelooperd install`. The installer checks Tor, nftables, conntrack-tools and curl, asks pacman for missing packages and enables the system service. The GUI stays under your desktop account. Cancellation leaves a **Retry setup** button.
+Choose one distribution format. For a native package, open it in your distribution’s package installer and launch **TheLooper** from the desktop menu. For the AppImage, allow it to run as a program in your file manager’s permissions dialog, then open it. Some desktops block executable files or lack a graphical package installer.
+
+Linux requires a systemd desktop with polkit, a graphical authentication agent and working graphics drivers. Native packages declare system dependencies. The AppImage bundles the application and selected display libraries, and uses the host’s Tor, GeoIP data, nftables, conntrack and curl. It may need internet access for first-run setup. When prompted, authorize `thelooperd install` to configure the service. Missing runtime packages are requested via APT, DNF or pacman. The GUI stays under your desktop account. Cancellation leaves a **Retry setup** button.
+
+Disconnect and quit before upgrading or removing a package. Removing the AppImage file alone leaves its installed service in place. See [Linux build, test and removal notes](packaging/linux/README.md).
 
 ## Using TheLooper
 
@@ -56,9 +71,9 @@ The desktop account stores the preference and observations in plain text, exclud
 
 ## Linux system integration and recovery
 
-The [polkit prompt](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html) authorizes a root-owned copy at `/usr/local/lib/thelooper/thelooperd` and `/etc/systemd/system/thelooperd.service`. Only root and the installing UID may use `/run/thelooper/ctl.sock`. Settings live under `/etc/thelooper`, Tor data under `/var/lib/thelooper/tor`. The daemon logs operational messages and checked IP addresses to the system journal. Only approve installation from a trusted build.
+The [polkit prompt](https://polkit.pages.freedesktop.org/polkit/pkexec.1.html) authorizes `/etc/systemd/system/thelooperd.service`. The root-owned daemon is `/usr/lib/thelooper/thelooperd` for distribution packages or `/usr/local/lib/thelooper/thelooperd` for an AppImage or local desktop bundle. Only root and the installing UID may use `/run/thelooper/ctl.sock`. Settings live under `/etc/thelooper`, Tor data under `/var/lib/thelooper/tor`. The daemon logs operational messages and checked IP addresses to the system journal. Only approve installation from a trusted build.
 
-If the interface cannot disconnect, use the bundled `~/.local/share/thelooper/thelooper down` command. For emergency recovery if the service is unreachable, run `sudo systemctl stop thelooperd.service` followed by `sudo /usr/local/lib/thelooper/thelooperd cleanup`. This removes TheLooper’s own firewall tables and temporary state. Start the service again through the app. For diagnosis use `journalctl -u thelooperd.service -b`.
+If the interface cannot disconnect, use `thelooper down` with a distribution package or `~/.local/share/thelooper/thelooper down` with the developer bundle. For emergency recovery if the service is unreachable, run `sudo systemctl stop thelooperd.service`, then `sudo /usr/lib/thelooper/thelooperd cleanup` for a package or `sudo /usr/local/lib/thelooper/thelooperd cleanup` for the AppImage or developer bundle. This removes TheLooper’s own firewall tables and temporary state. Start the service again through the app. For diagnosis use `journalctl -u thelooperd.service -b`.
 
 ## Linux development
 
