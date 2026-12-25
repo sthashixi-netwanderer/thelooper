@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TheLooper
+Comment=Route system traffic through Tor and verify the exit IP
+Exec=thelooper-gui
+Icon=thelooper
+StartupWMClass=thelooper
+Terminal=false
+Categories=Network;
+Keywords=Tor;IP;Privacy;

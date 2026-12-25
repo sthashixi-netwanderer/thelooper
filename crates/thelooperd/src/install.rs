@@ -9,6 +9,7 @@ use std::process::Command;
 const UNIT: &str = include_str!("../../../packaging/thelooperd.service");
 const SERVICE: &str = "/etc/systemd/system/thelooperd.service";
 const DAEMON: &str = "/usr/local/lib/thelooper/thelooperd";
+const PACKAGED: &str = "/usr/lib/thelooper/thelooperd";
 
 pub fn owner(s: &str) -> Result<u32, String> {
     s.parse::<u32>()
@@ -39,7 +40,8 @@ fn publish(path: &Path, mut source: impl Read, mode: u32) -> io::Result<()> {
 fn command(bin: &str, args: &[&str]) -> io::Result<()> {
     let status = Command::new(bin)
         .env_clear()
-        .env("PATH", "/usr/bin")
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .env("DEBIAN_FRONTEND", "noninteractive")
         .args(args)
         .status()?;
     if !status.success() {
@@ -59,35 +61,94 @@ pub fn run() -> Result<(), String> {
     install(uid).map_err(|e| format!("Setup failed: {e}"))
 }
 
+fn packages(manager: &str) -> Option<(&'static str, &'static [&'static str])> {
+    match manager {
+        "apt-get" => Some((
+            "/usr/bin/apt-get",
+            &[
+                "install",
+                "-y",
+                "tor",
+                "tor-geoipdb",
+                "nftables",
+                "conntrack",
+                "curl",
+            ],
+        )),
+        "dnf" => Some((
+            "/usr/bin/dnf",
+            &[
+                "install",
+                "-y",
+                "tor",
+                "nftables",
+                "conntrack-tools",
+                "curl",
+            ],
+        )),
+        "pacman" => Some((
+            "/usr/bin/pacman",
+            &[
+                "-S",
+                "--needed",
+                "--noconfirm",
+                "tor",
+                "nftables",
+                "conntrack-tools",
+                "curl",
+            ],
+        )),
+        _ => None,
+    }
+}
+
 fn install(uid: u32) -> io::Result<()> {
-    let unit = UNIT.replace("@UID@", &uid.to_string());
+    let packaged = std::env::current_exe()? == Path::new(PACKAGED);
+    let mut unit = UNIT.replace("@UID@", &uid.to_string());
+    if packaged {
+        unit = unit.replace(DAEMON, PACKAGED);
+    }
     let service = Path::new(SERVICE);
     if service.try_exists()? && fs::read_to_string(service)? != unit {
         return Err(io::Error::other(
             "A different TheLooper service or owner is already configured",
         ));
     }
-    let mut args = vec!["-S", "--needed", "--noconfirm"];
-    for (package, file) in [
-        ("tor", "/usr/bin/tor"),
-        ("nftables", "/usr/bin/nft"),
-        ("conntrack-tools", "/usr/bin/conntrack"),
-        ("curl", "/usr/bin/curl"),
+    let required = [
+        thelooperd::fw::tool("nft"),
+        thelooperd::fw::tool("conntrack"),
+        "/usr/bin/tor".into(),
+        "/usr/bin/curl".into(),
+        "/usr/share/tor/geoip".into(),
+        "/usr/share/tor/geoip6".into(),
+    ];
+    if required.iter().any(|path| !path.is_file()) {
+        let (program, args) = ["apt-get", "dnf", "pacman"]
+            .into_iter()
+            .filter_map(packages)
+            .find(|(bin, _)| Path::new(bin).is_file())
+            .ok_or_else(|| io::Error::other("No supported system package manager found"))?;
+        command(program, args)?;
+    }
+    let config = thelooperd::daemon::DaemonConfig::production().map_err(io::Error::other)?;
+    for file in [
+        config.paths.tor_bin.as_path(),
+        config.paths.geoip_file.as_path(),
+        config.paths.geoip6_file.as_path(),
+        config.fw.nft.bin(),
+        config.fw.conntrack.bin(),
+        &config.curl_bin,
     ] {
-        if !Path::new(file).is_file() {
-            args.push(package);
+        if !file.is_file() {
+            return Err(io::Error::other(format!(
+                "Required file missing: {}",
+                file.display()
+            )));
         }
     }
-    if args.len() > 3 {
-        command("/usr/bin/pacman", &args)?;
+    if !packaged {
+        publish(Path::new(DAEMON), File::open("/proc/self/exe")?, 0o755)?;
     }
-    thelooperd::tor::resolve_user("tor").map_err(io::Error::other)?;
-    for file in ["/usr/share/tor/geoip", "/usr/share/tor/geoip6"] {
-        if !Path::new(file).is_file() {
-            return Err(io::Error::other(format!("Tor package is missing {file}")));
-        }
-    }
-    publish(Path::new(DAEMON), File::open("/proc/self/exe")?, 0o755)?;
     publish(service, unit.as_bytes(), 0o644)?;
     command("/usr/bin/systemctl", &["daemon-reload"])?;
     command(
@@ -99,6 +160,16 @@ fn install(uid: u32) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn platform_packages_match_system_tools() {
+        let deb = packages("apt-get").unwrap();
+        assert_eq!(deb.0, "/usr/bin/apt-get");
+        assert!(deb.1.contains(&"conntrack") && deb.1.contains(&"tor-geoipdb"));
+        assert!(packages("dnf").unwrap().1.contains(&"conntrack-tools"));
+        assert!(packages("pacman").unwrap().1.contains(&"--needed"));
+        assert!(packages("custom").is_none());
+    }
 
     #[test]
     fn only_accepts_a_non_root_desktop_uid() {

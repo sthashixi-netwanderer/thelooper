@@ -95,8 +95,15 @@ pub struct DaemonConfig {
 
 impl DaemonConfig {
     pub fn production() -> Result<Self, String> {
-        let tor_user =
-            crate::tor::resolve_user(thelooper_proto::TOR_USER).map_err(|e| e.to_string())?;
+        let name = if std::path::Path::new("/etc/debian_version").is_file() {
+            "debian-tor"
+        } else {
+            thelooper_proto::TOR_USER
+        };
+        let tor_user = crate::tor::resolve_user(name).map_err(|e| e.to_string())?;
+        if tor_user.uid == 0 {
+            return Err("Tor requires an unprivileged system account".into());
+        }
         Ok(Self {
             paths: DaemonPaths::production(),
             ports: TorPorts::default(),

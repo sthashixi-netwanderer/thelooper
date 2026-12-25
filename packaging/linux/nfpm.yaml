@@ -1,0 +1,30 @@
+name: thelooper
+arch: amd64
+platform: linux
+version: ${VERSION}
+release: 1
+maintainer: TheLooper <205716934+sthashixi-netwanderer@users.noreply.github.com>
+description: Desktop Tor routing, exit verification and tray controls
+homepage: https://github.com/sthashixi-netwanderer/thelooper
+license: MIT OR Apache-2.0
+section: net
+contents:
+  - src: ${APPDIR}/usr/
+    dst: /usr/
+    type: tree
+  - src: /usr/lib/thelooper/thelooper-gui
+    dst: /usr/bin/thelooper-gui
+    type: symlink
+scripts:
+  preremove: packaging/linux/preremove
+  postinstall: packaging/linux/postinstall
+archlinux:
+  scripts:
+    postupgrade: packaging/linux/postinstall
+overrides:
+  deb:
+    depends: ["libc6 (>= 2.39)", libgcc-s1, libxcb1, libxkbcommon-x11-0, libxkbcommon0, libvulkan1, libwayland-client0, systemd, pkexec, tor, tor-geoipdb, nftables, conntrack, curl, ca-certificates]
+  rpm:
+    depends: ["glibc >= 2.39", libgcc, libxcb, libxkbcommon-x11, libxkbcommon, vulkan-loader, libwayland-client, systemd, polkit, tor, nftables, conntrack-tools, /usr/bin/curl, ca-certificates]
+  archlinux:
+    depends: ["glibc>=2.39", libxcb, libxkbcommon-x11, libxkbcommon, vulkan-icd-loader, wayland, systemd, polkit, tor, nftables, conntrack-tools, curl, ca-certificates]

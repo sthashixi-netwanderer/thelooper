@@ -14,6 +14,28 @@ pub use ruleset::{FwParams, render_ruleset};
 
 use thiserror::Error;
 
+fn locate(name: &str, exists: impl Fn(&str) -> bool) -> String {
+    let sbin = format!("/usr/sbin/{name}");
+    if exists(&sbin) {
+        sbin
+    } else {
+        format!("/usr/bin/{name}")
+    }
+}
+
+pub fn tool(name: &str) -> std::path::PathBuf {
+    locate(name, |path| std::path::Path::new(path).is_file()).into()
+}
+
+#[test]
+fn tool_lookup_supports_debian_sbin_and_arch_bin() {
+    assert_eq!(locate("nft", |p| p == "/usr/sbin/nft"), "/usr/sbin/nft");
+    assert_eq!(
+        locate("conntrack", |p| p == "/usr/bin/conntrack"),
+        "/usr/bin/conntrack"
+    );
+}
+
 #[derive(Debug, Error)]
 pub enum FwError {
     #[error("required tool `{tool}` not found at {path}")]
@@ -45,7 +67,7 @@ impl Default for Firewall {
 }
 
 impl Firewall {
-    /// Production firewall using `/usr/bin/nft` and `/usr/bin/conntrack`.
+    /// Production firewall using the distribution's system binaries.
     pub fn new() -> Self {
         Self {
             nft: Nft::new(),

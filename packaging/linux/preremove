@@ -1,0 +1,15 @@
+#!/bin/sh
+# Debian passes 'upgrade' and RPM passes a positive count for upgrades.
+case ${1:-} in
+    upgrade|failed-upgrade|deconfigure|[1-9] ) : ;;
+    *)
+        unit=/etc/systemd/system/thelooperd.service
+        if [ -f "$unit" ] && grep -q '^ExecStart=/usr/lib/thelooper/thelooperd run --owner-uid ' "$unit"; then
+            if [ -d /run/systemd/system ]; then
+                systemctl disable --now thelooperd.service || exit 1
+            fi
+            rm -f "$unit"
+            if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+        fi
+        ;;
+esac

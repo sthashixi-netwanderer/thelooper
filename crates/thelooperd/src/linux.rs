@@ -142,11 +142,11 @@ fn build_dev_config(args: &RunArgs) -> Result<DaemonConfig, String> {
     let nft = args
         .nft_bin
         .clone()
-        .unwrap_or_else(|| PathBuf::from("/usr/bin/nft"));
+        .unwrap_or_else(|| thelooperd::fw::tool("nft"));
     let conntrack = args
         .conntrack_bin
         .clone()
-        .unwrap_or_else(|| PathBuf::from("/usr/bin/conntrack"));
+        .unwrap_or_else(|| thelooperd::fw::tool("conntrack"));
     let curl = args
         .curl_bin
         .clone()

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+# Root cannot reliably access a user's FUSE mount. Give pkexec an ordinary
+# file beside the running GUI. The service installs its own persistent copy.
+umask 077
+base=${XDG_CACHE_HOME:-"$HOME/.cache"}
+mkdir -p "$base"
+run=$(mktemp -d "$base/thelooper.XXXXXXXX")
+trap 'rm -rf -- "$run"' EXIT
+for name in thelooper-gui thelooperd; do
+    install -m 700 "$APPDIR/usr/lib/thelooper/$name" "$run/$name"
+done
+LD_LIBRARY_PATH="$APPDIR/usr/lib/thelooper/libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$run/thelooper-gui" "$@"

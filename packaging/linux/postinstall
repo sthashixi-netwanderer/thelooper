@@ -1,0 +1,7 @@
+#!/bin/sh
+# Owner authorization is always done by the interactive desktop setup.
+unit=/etc/systemd/system/thelooperd.service
+if [ -d /run/systemd/system ] && [ -f "$unit" ] && grep -q '^ExecStart=/usr/lib/thelooper/thelooperd run --owner-uid ' "$unit"; then
+    systemctl daemon-reload
+    systemctl try-restart thelooperd.service
+fi

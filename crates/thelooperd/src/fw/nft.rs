@@ -11,9 +11,6 @@ use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
-/// Default location of the nft binary.
-pub const NFT_BIN: &str = "/usr/bin/nft";
-
 /// Which of our two tables currently exist in the kernel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FwPresence {
@@ -46,7 +43,7 @@ impl Default for Nft {
 impl Nft {
     pub fn new() -> Self {
         Self {
-            bin: PathBuf::from(NFT_BIN),
+            bin: super::tool("nft"),
         }
     }
 

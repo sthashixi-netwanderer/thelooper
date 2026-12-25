@@ -1,0 +1,74 @@
+name: Linux packages
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md', 'packaging/native/**', '.github/workflows/standalone.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-workspace-crates: true
+      - name: Install build and desktop test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libxcb1-dev libxkbcommon-x11-dev libwayland-dev libfontconfig1-dev libssl-dev libasound2-dev libvulkan-dev libclang-dev libx11-xcb-dev libxcb-shape0-dev libxcb-xfixes0-dev mesa-vulkan-drivers xvfb xauth xdotool dbus-daemon python3-dbus python3-gi python3-xlib fonts-dejavu-core gettext-base desktop-file-utils squashfs-tools nftables conntrack tor tor-geoipdb
+      - name: Check packaging and formatting
+        run: |
+          cargo fmt --all -- --check
+          python3 -B -m unittest discover -s packaging/linux
+          shellcheck packaging/linux/{*.sh,AppRun,preremove,postinstall}
+          bash packaging/linux/tools.sh "$RUNNER_TEMP/tools"
+      - name: Build and test the release binaries
+        run: |
+          cargo test --locked --workspace --release
+          cargo build --locked --workspace --release
+      - name: Exercise firewall only in a private network namespace
+        run: sudo unshare --net target/release/thelooperd fw-selftest
+      - name: Build and verify Linux packages
+        run: PATH="$RUNNER_TEMP/tools:$PATH" APPIMAGE_RUNTIME="$RUNNER_TEMP/tools/runtime" bash packaging/linux/build.sh
+      - name: Exercise AppImage tray and controls on a private display
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/desktop" APPIMAGE_EXTRACT_AND_RUN=1
+          mkdir -p "$XDG_DATA_HOME/thelooper"
+          cp target/installers/linux/*.AppImage "$XDG_DATA_HOME/thelooper/thelooper-gui"
+          /usr/bin/python3 packaging/check-tray.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheLooper-linux-x86_64-unsigned
+          path: target/installers/linux/*
+          if-no-files-found: error
+          compression-level: 0
+  install:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:13', 'ubuntu:24.04', 'fedora:latest', 'archlinux:base']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TheLooper-linux-x86_64-unsigned
+          path: packages
+      - name: Check hashes, install, verify dependencies and remove
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          (cd packages && sha256sum -c SHA256SUMS)
+          docker run --rm -v "$PWD/packages:/packages:ro" -w /packages -i "$IMAGE" bash -se < packaging/linux/test-install.sh

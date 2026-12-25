@@ -11,9 +11,6 @@ use super::FwError;
 use super::nft::{run_tool, stderr_of};
 use std::path::{Path, PathBuf};
 
-/// Default location of the conntrack binary.
-pub const CONNTRACK_BIN: &str = "/usr/bin/conntrack";
-
 #[derive(Clone, Debug)]
 pub struct Conntrack {
     bin: PathBuf,
@@ -28,7 +25,7 @@ impl Default for Conntrack {
 impl Conntrack {
     pub fn new() -> Self {
         Self {
-            bin: PathBuf::from(CONNTRACK_BIN),
+            bin: super::tool("conntrack"),
         }
     }
 
