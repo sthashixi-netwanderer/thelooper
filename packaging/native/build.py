@@ -153,6 +153,16 @@ def mac_icon(work, resources):
                    check=True)
 
 
+def mac_components(analyzed):
+    # osacompile's applet may be an ordinary payload directory. Declaring
+    # a bundle that pkgbuild did not recognize makes package creation fail.
+    if not any(c['RootRelativeBundlePath'] == APP.as_posix() for c in analyzed):
+        raise ValueError('pkgbuild did not recognize TheLooper.app')
+    for entry in analyzed:
+        entry.update(BundleIsRelocatable=False, BundleOverwriteAction='upgrade')
+    return analyzed
+
+
 def mac_package(stage, work, output, version, arch):
     root = work / 'payload'
     mac_payload(stage, root, version)
@@ -164,11 +174,8 @@ def mac_package(stage, work, output, version, arch):
     for name in ('preinstall', 'postinstall', 'console-owner', 'stop-service'):
         shutil.copyfile(MAC / name, scripts / name).chmod(0o755)
     components = work / 'components.plist'
-    components.write_bytes(plistlib.dumps([{
-        'RootRelativeBundlePath': entry, 'BundleIsRelocatable': False,
-        'BundleHasStrictIdentifier': True, 'BundleIsVersionChecked': entry != remover,
-        'BundleOverwriteAction': 'upgrade',
-    } for entry in (APP.as_posix(), remover)]))
+    subprocess.run(['pkgbuild', '--analyze', '--root', root, components], check=True)
+    components.write_bytes(plistlib.dumps(mac_components(plistlib.loads(components.read_bytes()))))
     pkg = work / 'TheLooper.pkg'
     subprocess.run(['pkgbuild', '--identifier', PACKAGE, '--version', version,
                     '--root', root, '--install-location', '/', '--ownership', 'recommended',
@@ -189,6 +196,15 @@ def mac_package(stage, work, output, version, arch):
     artifact = output / f'TheLooper-{version}-macos-{arch}-unsigned.pkg'
     subprocess.run(['productbuild', '--distribution', xml, '--package-path', work, artifact],
                    check=True)
+    expanded = work / 'expanded'
+    subprocess.run(['pkgutil', '--expand-full', artifact, expanded], check=True)
+    payload, = (p for p in expanded.rglob('Payload') if (p / APP).is_dir())
+    for relative in (APP / 'Contents/MacOS/thelooper-gui', Path(remover) / 'Contents/MacOS/applet',
+                     HELPER / 'thelooper-service', HELPER / 'tor/tor', HELPER / 'sing-box',
+                     HELPER / 'data/geoip', HELPER / 'data/geoip6',
+                     Path('Library/LaunchDaemons') / (LABEL + '.plist')):
+        if not (payload / relative).is_file() or not (payload / relative).stat().st_size:
+            raise ValueError(f'Installer payload missing {relative}')
     return artifact
 
 

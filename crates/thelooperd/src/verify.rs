@@ -98,8 +98,8 @@ mod tests {
             (true, "185.220.101.1".to_string())
         );
         assert_eq!(
-            parse_verify_body("{\n  \"IP\": \"104.28.239.8\",\n  \"IsTor\": false\n}\n").unwrap(),
-            (false, "104.28.239.8".to_string())
+            parse_verify_body("{\n  \"IP\": \"192.0.2.8\",\n  \"IsTor\": false\n}\n").unwrap(),
+            (false, "192.0.2.8".to_string())
         );
         assert_eq!(
             parse_verify_body(r#"{"is_tor":true,"ip":"1.2.3.4"}"#).unwrap(),

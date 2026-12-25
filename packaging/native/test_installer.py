@@ -38,6 +38,17 @@ class InstallerTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'MZ' + bytes(58) + struct.pack('<I', 64) + b'PE\0\0\x64\x86')
 
+    def test_mac_uses_only_components_recognized_by_pkgbuild(self):
+        builder = self.builder()
+        analyzed = [{'RootRelativeBundlePath': 'Applications/TheLooper.app',
+                     'BundleIsRelocatable': True}]
+        result = builder['mac_components'](analyzed)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['RootRelativeBundlePath'], 'Applications/TheLooper.app')
+        self.assertFalse(result[0]['BundleIsRelocatable'])
+        with self.assertRaises(ValueError):
+            builder['mac_components']([])
+
     def test_windows_rejects_mixed_arch_and_missing_data(self):
         validate = self.builder()['validate']
         self.binaries('.exe')

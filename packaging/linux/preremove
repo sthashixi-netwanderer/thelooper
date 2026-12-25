@@ -1,8 +1,8 @@
 #!/bin/sh
-# Debian passes 'upgrade' and RPM passes a positive count for upgrades.
+# Debian passes 'remove', RPM passes 0 on final removal and Arch passes
+# the complete old version (with its release suffix) to pre_remove.
 case ${1:-} in
-    upgrade|failed-upgrade|deconfigure|[1-9] ) : ;;
-    *)
+    remove|0|*-[0-9]*)
         unit=/etc/systemd/system/thelooperd.service
         if [ -f "$unit" ] && grep -q '^ExecStart=/usr/lib/thelooper/thelooperd run --owner-uid ' "$unit"; then
             if [ -d /run/systemd/system ]; then

@@ -577,7 +577,7 @@ impl Demo {
                     } else {
                         self.verify_direct
                             .clone()
-                            .unwrap_or_else(|| "104.28.239.8".into())
+                            .unwrap_or_else(|| "192.0.2.8".into())
                     },
                     is_tor: matches!(self.state, State::Connected { .. }),
                     mode: if self.state.is_armed() {
@@ -794,7 +794,7 @@ async fn run_demo(tx: Sender<AppEvent>, rx: Receiver<AppCommand>) {
         settings: Settings::default(),
         state: State::Disconnected,
         stats: Stats::default(),
-        verify_direct: Some("104.28.239.8".into()),
+        verify_direct: Some("192.0.2.8".into()),
         auto_connect_wait: 0,
         connect_step: None,
         connect_with_country: None,

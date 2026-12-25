@@ -902,7 +902,7 @@ mod tests {
                 action: ActionKind::Verify,
                 result: Ok(serde_json::to_value(VerifyResult {
                     country: None,
-                    ip: "104.28.239.8".into(),
+                    ip: "192.0.2.8".into(),
                     is_tor: false,
                     mode: VerifyMode::Direct,
                 })
@@ -911,7 +911,7 @@ mod tests {
             100,
         );
         assert!(!s.verify_pending);
-        assert_eq!(s.direct_ip(), Some("104.28.239.8"));
+        assert_eq!(s.direct_ip(), Some("192.0.2.8"));
         assert_eq!(s.toast.as_ref().unwrap().kind, ToastKind::Warning);
 
         // Transparent failure to be Tor => error toast.
