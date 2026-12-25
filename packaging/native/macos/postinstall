@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+[ "${3:-}" = / ] || exit 1
+service=/Library/PrivilegedHelperTools/org.thelooper.service
+plist=/Library/LaunchDaemons/org.thelooper.service.plist
+umask 077
+previous=$service/owner.previous
+if [ -f "$service/owner" ]; then
+    cp -p "$service/owner" "$previous"
+else
+    rm -f "$previous"
+fi
+rollback() {
+    trap - EXIT
+    if [ -f "$previous" ]; then
+        mv -f "$previous" "$service/owner"
+        launchctl bootstrap system "$plist" || echo 'Rerun setup to restart TheLooper.' >&2
+    else
+        rm -f "$service/owner"
+    fi
+    exit 1
+}
+trap rollback EXIT
+chown root:wheel "$service" "$plist" "$service/owner.pending"
+chmod -N "$service"
+chmod 0700 "$service"
+chmod 0600 "$service/owner.pending"
+chmod 0644 "$plist"
+uid=$("$(dirname "$0")/console-owner")
+[ "$uid" = "$(cat "$service/owner.pending")" ] || {
+    echo 'Console user changed during setup. Run the installer again.' >&2
+    exit 1
+}
+mv -f "$service/owner.pending" "$service/owner"
+launchctl enable system/org.thelooper.service
+launchctl bootstrap system "$plist"
+trap - EXIT
+rm -f "$previous"

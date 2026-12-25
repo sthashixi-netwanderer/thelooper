@@ -1,0 +1,33 @@
+# Managed by TheLooper desktop setup
+[Unit]
+Description=TheLooper system-wide Tor routing
+After=network.target nftables.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/lib/thelooper/thelooperd run --owner-uid @UID@
+Restart=on-failure
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=25
+UMask=0077
+RuntimeDirectory=thelooper thelooper-tor
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=restart
+StateDirectory=thelooper
+ConfigurationDirectory=thelooper
+ProtectSystem=strict
+ReadWritePaths=/etc/thelooper
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_NET_ADMIN CAP_SETUID CAP_SETGID CAP_KILL
+
+[Install]
+WantedBy=multi-user.target

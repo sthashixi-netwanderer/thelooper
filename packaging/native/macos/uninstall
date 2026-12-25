@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run with sudo from /Library/Application Support/TheLooper/uninstall.
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+[ "$(id -u)" = 0 ] || { echo 'Administrator privileges required.' >&2; exit 1; }
+support='/Library/Application Support/TheLooper'
+"$support/stop-service"
+rm -f /Library/LaunchDaemons/org.thelooper.service.plist
+rm -rf /Library/PrivilegedHelperTools/org.thelooper.service /Applications/TheLooper.app
+if pkgutil --pkg-info org.thelooper.installer >/dev/null 2>&1; then
+    pkgutil --forget org.thelooper.installer
+fi
+rm -f "$support/stop-service" "$support/uninstall"
+rm -rf "$support/Uninstall TheLooper.app"
+rmdir "$support"

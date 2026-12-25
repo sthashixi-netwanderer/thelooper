@@ -1,0 +1,2 @@
+*.sh text eol=lf
+packaging/native/macos/* text eol=lf

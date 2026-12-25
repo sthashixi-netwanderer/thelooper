@@ -1,0 +1,61 @@
+name: Standalone test installers
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, one-click-tor]
+    paths-ignore: ['docs/**', '**/*.md', 'packaging/linux/**', '.github/workflows/linux.yml', 'crates/thelooperd/src/linux.rs', 'crates/thelooperd/src/install.rs', 'crates/thelooperd/src/daemon.rs', 'crates/thelooperd/src/fw/**']
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, target: windows-x86_64 }
+          - { runner: macos-15, target: macos-aarch64 }
+          - { runner: macos-15-intel, target: macos-x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Ensure Inno Setup is available
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - run: python -B -m unittest discover -s packaging/native
+      - run: cargo test --workspace --locked
+      - name: Build, validate bundled configuration and package
+        run: python -B packaging/native/stage.py --target ${{ matrix.target }}
+      - name: Check installer and record SHA-256
+        shell: bash
+        run: |
+          cd target/installers
+          python -c 'import pathlib,hashlib; p,=pathlib.Path().glob("TheLooper-*"); assert p.stat().st_size > 1000000 and p.suffix in (".exe",".pkg"); print(hashlib.file_digest(p.open("rb"), "sha256").hexdigest(),"",p.name)' > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheLooper-${{ matrix.target }}-unsigned
+          path: target/installers/*
+          if-no-files-found: error

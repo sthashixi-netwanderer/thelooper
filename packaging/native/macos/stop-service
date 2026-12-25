@@ -1,0 +1,22 @@
+#!/bin/sh
+# Shared by upgrade and removal. Allow the daemon to restore networking first.
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+job=system/org.thelooper.service
+if info=$(launchctl print "$job" 2>/dev/null); then
+    pid=$(printf '%s\n' "$info" | awk '$1 == "pid" && $2 == "=" {print $3; exit}')
+    launchctl bootout "$job"
+    seconds=0
+    while [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; do
+        if [ "$seconds" -ge 65 ]; then
+            echo 'TheLooper has not stopped; retry after it exits.' >&2
+            exit 1
+        fi
+        sleep 1
+        seconds=$((seconds + 1))
+    done
+else
+    # Distinguish an absent job from an unavailable system domain.
+    launchctl print system >/dev/null
+fi

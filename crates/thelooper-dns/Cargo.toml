@@ -1,0 +1,11 @@
+[package]
+name = "thelooper-dns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dns-parser = "0.8"
+uuid = { version = "1", features = ["v4"] }
+serde_json.workspace = true
+thelooper-proto.workspace = true

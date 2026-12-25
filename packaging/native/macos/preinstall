@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+[ "${3:-}" = / ] || exit 1
+here=$(dirname "$0")
+uid=$("$here/console-owner") || {
+    echo 'Log in at the Mac console before installing TheLooper.' >&2
+    exit 1
+}
+id -un "$uid" >/dev/null
+parent=/Library/PrivilegedHelperTools
+service=$parent/org.thelooper.service
+[ ! -L "$parent" ] && [ ! -L "$service" ] || exit 1
+if [ ! -d "$parent" ]; then
+    install -d -o root -g wheel -m 0755 "$parent"
+fi
+[ "$(stat -f '%u' "$parent")" = 0 ] || exit 1
+umask 077
+if [ ! -d "$service" ]; then
+    mkdir -m 0700 "$service"
+fi
+[ "$(stat -f '%u' "$service")" = 0 ] || exit 1
+chmod -N "$service"
+chmod 0700 "$service"
+owner=$(mktemp "$service/.owner.XXXXXXXX")
+printf '%s' "$uid" >"$owner"
+mv -f "$owner" "$service/owner.pending"
+# Leave the current owner intact until the payload is installed and the
+# console account is checked a second time.
+"$here/stop-service"

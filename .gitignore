@@ -1,0 +1,15 @@
+/target
+/.code-review-graph/
+/.superpowers/
+/.mimosa/
+/docs/testing/shots/
+/.env*
+/dist/
+*.pem
+*.key
+*.p12
+*.pfx
+**/*.rs.bk
+*.png.tmp
+/docs/testing/shots/*.tmp
+__pycache__/

@@ -1,0 +1,12 @@
+#!/bin/sh
+# /dev/console changes owner at login and on fast user switching.
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+uid=$(stat -f '%u' /dev/console) || exit 1
+case $uid in
+    ''|*[!0-9]*) exit 1 ;;
+esac
+# Exclude loginwindow, setup and system accounts.
+[ "$uid" -ge 501 ] && [ "$uid" -lt 2147483647 ] || exit 1
+printf '%s' "$uid"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <title>thelooper</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path id="Mint" d="M36 4 L92 4 C109.673 4 124 18.327 124 36 L124 92 C124 109.673 109.673 124 92 124 L36 124 C18.327 124 4 109.673 4 92 L4 36 C4 18.327 18.327 4 36 4 Z" fill="#a8e2c8"/>
+    <path id="Looped_L" data-name="Looped L" d="M29 91 C52 75 90 51 84 33 C78 17 52 32 46 57 C39 90 64 113 99 83" fill="none" stroke="#113b32" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
